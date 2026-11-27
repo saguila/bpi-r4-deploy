@@ -1,0 +1,47 @@
+#!/bin/sh /etc/rc.common
+# NVMe-oF target (NVMe/TCP) exporting LVM volumes, configured in /etc/config/nvmet.
+#
+#   start   apply the configuration; additive, connected initiators are kept
+#   stop    remove the whole target; disconnects every initiator
+#   reload  stop + start
+#
+# Day-to-day changes go through nvmet-vol, which applies them live.
+
+START=96
+STOP=10
+USE_PROCD=1
+
+. /lib/nvmet/functions.sh
+
+start_service() {
+	local en
+
+	config_load nvmet
+	config_get_bool en global enabled 0
+	[ "$en" = 1 ] || return 0
+
+	if [ "$(uci -q get fstab.@global[0].anon_mount)" = "1" ]; then
+		nv_log "not starting: fstab anon_mount=1 would mount the exported volumes on this router too"
+		return 1
+	fi
+	nv_mount || { nv_log "no nvmet configfs: the kernel lacks CONFIG_NVME_TARGET"; return 1; }
+	nv_apply
+}
+
+stop_service() {
+	nv_mount && nv_clear
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	local ifc
+
+	procd_add_reload_trigger nvmet
+	config_load nvmet
+	config_get ifc global interface
+	[ -n "$ifc" ] && procd_add_interface_trigger "interface.*.up" "$ifc" /etc/init.d/nvmet start
+}

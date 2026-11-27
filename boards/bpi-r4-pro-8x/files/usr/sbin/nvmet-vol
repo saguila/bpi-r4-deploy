@@ -1,0 +1,239 @@
+#!/bin/sh
+# nvmet-vol - manage the LVM volumes exported over NVMe/TCP.
+# Keeps /etc/config/nvmet and the running target (configfs) in step.
+
+. /lib/functions.sh
+. /lib/nvmet/functions.sh
+
+usage() {
+	cat <<'EOF'
+Usage: nvmet-vol <command>
+
+  host-add <alias> <nqn>            register an initiator (its /etc/nvme/hostnqn)
+  host-del <alias>                  forget an initiator that no volume uses
+  create <name> <size> [alias...]   new volume, e.g. "create pg_data 20G node1"
+  resize <name> <size>              grow a volume online, e.g. "resize pg_data 40G"
+  allow <name> <alias>              let an initiator connect to a volume
+  deny <name> <alias>               revoke it (the initiator is not disconnected
+                                    until it reconnects or the volume is re-exported)
+  remove <name> [--purge]           stop exporting; --purge also deletes the data
+  list                              volumes, sizes, NQNs and allowed initiators
+  status                            what the kernel target currently exports
+
+Names and aliases: lower-case letters, digits and "_", starting with a letter.
+Sizes as for LVM: 500M, 20G, 1T.
+EOF
+}
+
+die() { echo "nvmet-vol: $*" >&2; exit 1; }
+
+valid_name() {
+	case "$1" in
+	""|[!a-z]*|*[!a-z0-9_]*) return 1 ;;
+	esac
+	return 0
+}
+
+section_type() { uci -q get "nvmet.$1"; }
+
+need_vol() {
+	valid_name "$1" || die "invalid volume name '$1'"
+	[ "$(section_type "$1")" = "subsystem" ] || die "no such volume '$1'"
+}
+
+need_host() {
+	valid_name "$1" || die "invalid alias '$1'"
+	[ "$(section_type "$1")" = "host" ] || die "no such host '$1' (add it with host-add)"
+}
+
+load() {
+	# drop a previous load so list options do not accumulate
+	type config_clear >/dev/null 2>&1 && config_clear
+	config_load nvmet
+	nv_load_globals
+}
+
+target_running() {
+	local en
+	config_get_bool en global enabled 0
+	[ "$en" = 1 ] && nv_mount && [ -d "$NV/ports" ]
+}
+
+# Re-read the config and apply it to the running target (additive).
+apply() {
+	load
+	target_running || { echo "note: the target is not running (nvmet.global.enabled=0 or service stopped)"; return 0; }
+	[ "$(uci -q get fstab.@global[0].anon_mount)" = "1" ] && die "fstab anon_mount=1: refusing to export volumes"
+	nv_apply
+}
+
+cmd_host_add() {
+	[ $# -eq 2 ] || die "usage: host-add <alias> <nqn>"
+	valid_name "$1" || die "invalid alias '$1'"
+	case "$2" in nqn.*) ;; *) die "'$2' does not look like an NQN" ;; esac
+	[ -z "$(section_type "$1")" ] || [ "$(section_type "$1")" = "host" ] || die "'$1' is already used as a $(section_type "$1")"
+	uci set "nvmet.$1=host"
+	uci set "nvmet.$1.nqn=$2"
+	uci commit nvmet
+	apply
+	echo "host $1 = $2"
+}
+
+_host_in_use() {
+	local h
+	config_get h "$1" host
+	case " $h " in *" $HOST_CHECK "*) HOST_USED="$HOST_USED $1" ;; esac
+}
+
+cmd_host_del() {
+	[ $# -eq 1 ] || die "usage: host-del <alias>"
+	need_host "$1"
+	load
+	HOST_CHECK="$1"; HOST_USED=
+	config_foreach _host_in_use subsystem
+	[ -z "$HOST_USED" ] || die "host '$1' is still allowed on:$HOST_USED"
+	local nqn
+	config_get nqn "$1" nqn
+	uci delete "nvmet.$1"
+	uci commit nvmet
+	nv_mount && [ -d "$NV/hosts/$nqn" ] && rmdir "$NV/hosts/$nqn" 2>/dev/null
+	echo "host $1 removed"
+}
+
+cmd_create() {
+	[ $# -ge 2 ] || die "usage: create <name> <size> [alias...]"
+	local name="$1" size="$2" h uuid
+	shift 2
+	valid_name "$name" || die "invalid volume name '$name'"
+	[ -z "$(section_type "$name")" ] || die "'$name' already exists in /etc/config/nvmet"
+	for h in "$@"; do need_host "$h"; done
+	load
+	lvm vgs "$NV_VG" >/dev/null 2>&1 || die "volume group $NV_VG not found"
+	lvm lvs "$NV_VG/$name" >/dev/null 2>&1 && die "logical volume $NV_VG/$name already exists"
+	lvm lvcreate -y -W y -L "$size" -n "$name" "$NV_VG" || die "lvcreate failed"
+	uuid=$(cat /proc/sys/kernel/random/uuid)
+	uci set "nvmet.$name=subsystem"
+	uci set "nvmet.$name.lv=$name"
+	uci set "nvmet.$name.uuid=$uuid"
+	for h in "$@"; do uci add_list "nvmet.$name.host=$h"; done
+	uci commit nvmet
+	apply
+	echo "volume $name ($size)"
+	echo "  nqn : $(nv_subsys_nqn "$name")"
+	echo "  uuid: $uuid   (initiator: /dev/disk/by-id/nvme-uuid.$uuid)"
+}
+
+cmd_resize() {
+	[ $# -eq 2 ] || die "usage: resize <name> <size>"
+	need_vol "$1"
+	load
+	local lv vg nqn rv
+	config_get lv "$1" lv "$1"
+	config_get vg "$1" vg "$NV_VG"
+	lvm lvextend -L "$2" "$vg/$lv" || die "lvextend failed (volumes can only grow)"
+	nqn=$(nv_subsys_nqn "$1")
+	rv="$NV/subsystems/$nqn/namespaces/1/revalidate_size"
+	if [ -e "$rv" ]; then
+		echo -n 1 > "$rv" && echo "initiators notified; grow the filesystem on the node (resize2fs / xfs_growfs)"
+	else
+		echo "volume is not exported right now; the new size shows on the next connect"
+	fi
+}
+
+cmd_allow() {
+	[ $# -eq 2 ] || die "usage: allow <name> <alias>"
+	need_vol "$1"; need_host "$2"
+	uci -q del_list "nvmet.$1.host=$2"
+	uci add_list "nvmet.$1.host=$2"
+	uci commit nvmet
+	apply
+	echo "$2 may connect to $1"
+}
+
+cmd_deny() {
+	[ $# -eq 2 ] || die "usage: deny <name> <alias>"
+	need_vol "$1"; need_host "$2"
+	load
+	local hnqn
+	config_get hnqn "$2" nqn
+	uci -q del_list "nvmet.$1.host=$2"
+	uci commit nvmet
+	nv_mount && nv_unlink_host "$(nv_subsys_nqn "$1")" "$hnqn"
+	echo "$2 may no longer connect to $1"
+}
+
+cmd_remove() {
+	[ $# -ge 1 ] || die "usage: remove <name> [--purge]"
+	need_vol "$1"
+	load
+	local lv vg nqn answer
+	config_get lv "$1" lv "$1"
+	config_get vg "$1" vg "$NV_VG"
+	nqn=$(nv_subsys_nqn "$1")
+	if [ "$2" = "--purge" ]; then
+		printf "This DELETES all data in %s/%s. Type the volume name to confirm: " "$vg" "$lv"
+		read answer
+		[ "$answer" = "$1" ] || die "cancelled"
+	fi
+	nv_mount && nv_del_subsys "$nqn"
+	uci delete "nvmet.$1"
+	uci commit nvmet
+	if [ "$2" = "--purge" ]; then
+		lvm lvremove -y "$vg/$lv" || die "lvremove failed"
+		echo "volume $1 removed and deleted"
+	else
+		echo "volume $1 no longer exported; data kept in $vg/$lv"
+	fi
+}
+
+_list_one() {
+	local lv vg hosts size
+	config_get lv "$1" lv "$1"
+	config_get vg "$1" vg "$NV_VG"
+	config_get hosts "$1" host
+	size=$(lvm lvs --noheadings -o lv_size "$vg/$lv" 2>/dev/null | tr -d ' ')
+	printf "%-20s %-10s %-45s %s\n" "$1" "${size:-missing}" "$(nv_subsys_nqn "$1")" "${hosts:--}"
+}
+
+cmd_list() {
+	load
+	printf "%-20s %-10s %-45s %s\n" VOLUME SIZE NQN HOSTS
+	config_foreach _list_one subsystem
+	echo
+	lvm vgs --noheadings -o vg_name,vg_size,vg_free "$NV_VG" 2>/dev/null | \
+		awk '{printf "volume group %s: %s total, %s free\n", $1, $2, $3}'
+}
+
+cmd_status() {
+	nv_mount || die "no nvmet configfs"
+	local p s n h
+	for p in "$NV"/ports/*; do
+		[ -d "$p" ] || continue
+		echo "port ${p##*/}: $(cat "$p/addr_trtype") $(cat "$p/addr_traddr"):$(cat "$p/addr_trsvcid")"
+		for s in "$p"/subsystems/*; do
+			[ -L "$s" ] || continue
+			echo "  ${s##*/}"
+			for n in "$s"/namespaces/*; do
+				[ -d "$n" ] && echo "    ns ${n##*/}: $(cat "$n/device_path") uuid $(cat "$n/device_uuid") enabled $(cat "$n/enable")"
+			done
+			for h in "$s"/allowed_hosts/*; do
+				[ -L "$h" ] && echo "    allowed: ${h##*/}"
+			done
+		done
+	done
+}
+
+cmd="$1"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+host-add) cmd_host_add "$@" ;;
+host-del) cmd_host_del "$@" ;;
+create)   cmd_create "$@" ;;
+resize)   cmd_resize "$@" ;;
+allow)    cmd_allow "$@" ;;
+deny)     cmd_deny "$@" ;;
+remove)   cmd_remove "$@" ;;
+list)     cmd_list ;;
+status)   cmd_status ;;
+*)        usage; [ "$cmd" = help ] || [ "$cmd" = "-h" ] || exit 1 ;;
+esac

@@ -1,0 +1,53 @@
+--- a/configs/mt7988a_bananapi_bpi-r4-pro-8x-emmc_defconfig
++++ b/configs/mt7988a_bananapi_bpi-r4-pro-8x-emmc_defconfig
+@@ -143,3 +143,7 @@
+ CONFIG_USB_STORAGE=y
+ CONFIG_ZSTD=y
+ CONFIG_HEXDUMP=y
++CONFIG_NVME=y
++CONFIG_CMD_NVME=y
++CONFIG_NVME_PCI=y
++CONFIG_PCIE_MEDIATEK_GEN3=y
+--- a/defenvs/bananapi_bpi-r4-pro-8x_emmc_env
++++ b/defenvs/bananapi_bpi-r4-pro-8x_emmc_env
+@@ -2,11 +2,11 @@
+ serverip=192.168.1.254
+ loadaddr=0x50000000
+ bootargs=console=ttyS0,115200n1 pci=pcie_bus_perf root=/dev/fit0 rootwait
+-bootcmd=if pstore check ; then run boot_recovery ; else run boot_emmc ; fi
++bootcmd=if pstore check ; then run boot_recovery ; else run boot_auto ; fi
+ bootconf=config-mt7988a-bananapi-bpi-r4-pro-8x
+ bootconf_base=config-mt7988a-bananapi-bpi-r4-pro-8x
+ bootconf_emmc=mt7988a-bananapi-bpi-r4-pro-8x-emmc
+-bootconf_extra=
++bootconf_extra=mt7988a-bananapi-bpi-r4-pro-8x-nand-ro
+ bootdelay=0
+ bootfile=openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-initramfs-recovery.itb
+ bootfile_bl2=openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-emmc-preloader.bin
+@@ -27,15 +27,21 @@
+ bootmenu_5=Load recovery system via TFTP then write to eMMC.=setenv noboot 1 ; setenv replacevol 1 ; run boot_tftp_recovery ; setenv noboot ; setenv replacevol ; run bootmenu_confirm_return
+ bootmenu_6=[31mLoad BL31+U-Boot FIP via TFTP then write to eMMC.[0m=run boot_tftp_write_fip ; run bootmenu_confirm_return
+ bootmenu_7=[31mLoad BL2 preloader via TFTP then write to eMMC.[0m=run boot_tftp_write_bl2 ; run bootmenu_confirm_return
+-bootmenu_8=Reboot.=reset
+-bootmenu_9=Reset all settings to factory defaults.=run reset_factory ; reset
++bootmenu_8=Boot production system from NVMe.=run boot_nvme ; run bootmenu_confirm_return
++bootmenu_9=Reboot.=reset
++bootmenu_10=Reset all settings to factory defaults.=run reset_factory ; reset
+ boot_first=if button reset ; then led $bootled_rec on ; run boot_tftp_recovery ; setenv flag_recover 1 ; run boot_default ; fi ; bootmenu
+ boot_default=if env exists flag_recover ; then else run bootcmd ; fi ; run boot_recovery ; setenv replacevol 1 ; run boot_tftp_forever
+-boot_production=led $bootled_pwr on ; run emmc_read_production && bootm $loadaddr#$bootconf#$bootconf_emmc#$bootconf_extra ; led $bootled_pwr off
+-boot_recovery=led $bootled_rec on ; run emmc_read_recovery && bootm $loadaddr#$bootconf#$bootconf_emmc#$bootconf_extra ; led $bootled_rec off
++boot_production=led $bootled_pwr on ; run emmc_read_production && run bootm_emmc ; led $bootled_pwr off
++boot_recovery=led $bootled_rec on ; run emmc_read_recovery && run bootm_emmc ; led $bootled_rec off
+ boot_emmc=run boot_production ; run boot_recovery
++bootm_emmc=bootm $loadaddr#$bootconf#$bootconf_emmc#$bootconf_extra ; bootm $loadaddr#$bootconf#$bootconf_emmc
++boot_auto=run boot_nvme ; run boot_emmc
++boot_nvme=pci enum ; nvme scan ; if nvme dev 0 && ext4load nvme 0:1 $loadaddr $nvme_itb ; then led $bootled_pwr on ; setenv nvme_boot 1 ; bootm $loadaddr#$bootconf#$bootconf_emmc#mt7988a-bananapi-bpi-r4-pro-8x-nvme-${nvme_slot}#$bootconf_extra ; bootm $loadaddr#$bootconf#$bootconf_emmc#mt7988a-bananapi-bpi-r4-pro-8x-nvme-${nvme_slot} ; setenv nvme_boot ; led $bootled_pwr off ; fi
++nvme_slot=ssd2
++nvme_itb=/bpi-r4-pro-8x-emmcboot.itb
+ boot_tftp_forever=led $bootled_rec on ; while true ; do run boot_tftp_recovery ; sleep 1 ; done
+-boot_tftp_production=tftpboot $loadaddr $bootfile_upg && env exists replacevol && iminfo $loadaddr && run emmc_write_production ; if env exists noboot ; then else bootm $loadaddr#$bootconf#$bootconf_emmc#$bootconf_extra ; fi
++boot_tftp_production=tftpboot $loadaddr $bootfile_upg && env exists replacevol && iminfo $loadaddr && run emmc_write_production ; if env exists noboot ; then else run bootm_emmc ; fi
+ boot_tftp_recovery=tftpboot $loadaddr $bootfile && env exists replacevol && iminfo $loadaddr && run emmc_write_recovery ; if env exists noboot ; then else bootm $loadaddr#$bootconf#$bootconf_emmc ; fi
+ boot_tftp_write_fip=tftpboot $loadaddr $bootfile_fip && run emmc_write_fip
+ boot_tftp_write_bl2=tftpboot $loadaddr $bootfile_bl2 && run emmc_write_bl2

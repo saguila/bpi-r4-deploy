@@ -1,18 +1,23 @@
 #!/bin/sh
 # Fix LAN bridge ports for BPI-R4 Pro 8X (MxL862xx DSA)
-uci del network.@device[0].ports
-uci add_list network.@device[0].ports='mxl_lan0'
-uci add_list network.@device[0].ports='mxl_lan1'
-uci add_list network.@device[0].ports='mxl_lan2'
-uci add_list network.@device[0].ports='mxl_lan3'
-uci add_list network.@device[0].ports='eth3'
-uci add_list network.@device[0].ports='mxl_lan5'
+# Only on a factory-fresh system. After a sysupgrade that kept the settings (or a
+# seeded NVMe install) the restored network config is the user's and must not be
+# reset to the default port roles.
+if [ ! -f /sysupgrade.tgz ] && [ ! -f /tmp/sysupgrade.tar ]; then
+	uci del network.@device[0].ports
+	uci add_list network.@device[0].ports='mxl_lan0'
+	uci add_list network.@device[0].ports='mxl_lan1'
+	uci add_list network.@device[0].ports='mxl_lan2'
+	uci add_list network.@device[0].ports='mxl_lan3'
+	uci add_list network.@device[0].ports='eth3'
+	uci add_list network.@device[0].ports='mxl_lan5'
 
-# WAN on eth1 (Aeonsemi AS21xxx COMBO port)
-uci set network.wan.device='eth1'
-uci set network.wan6.device='eth1'
+	# WAN on eth1 (Aeonsemi AS21xxx COMBO port)
+	uci set network.wan.device='eth1'
+	uci set network.wan6.device='eth1'
 
-uci commit network
+	uci commit network
+fi
 
 # Fix /etc/board.json so the LuCI status page monitors each LAN port
 # individually instead of falling back to the generic "default" device.

@@ -110,17 +110,86 @@ jobs:
           cp "${FILOGIC}/openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-emmc-img.bin"            rel-pro/
           cp "${FILOGIC}/openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-snand-img.bin"           rel-pro/
           cp "${FILOGIC}/config.buildinfo"                                                          rel-pro/
-          cp boards/bpi-r4-pro-8x/unifi/unifi-setup.sh                                                                  rel-pro/
-          cp boards/bpi-r4-pro-8x/unifi/rc.local                                                                        rel-pro/
-          cp boards/bpi-r4-pro-8x/unifi/rc-network.sh                                                                   rel-pro/
-          cp boards/bpi-r4-pro-8x/unifi/unifi-network-setup-8gb.sh                                                      rel-pro/unifi-network-setup.sh
+          cp "${FILOGIC}/openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-emmc-bl31-uboot.fip"      rel-pro/
+          cp "${FILOGIC}/openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-emmc-preloader.bin"       rel-pro/
+          cp "${FILOGIC}"/*bananapi_bpi-r4-pro-8x*.manifest rel-pro/ 2>/dev/null || cp "${FILOGIC}"/*.manifest rel-pro/
           cd rel-pro
           sha256sum bpi-r4-pro-8x.itb \
             openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-nvme-img.bin \
             openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-sdcard.img.gz \
             openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-emmc-img.bin \
-            openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-snand-img.bin > sha256sums
+            openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-snand-img.bin \
+            openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-emmc-bl31-uboot.fip \
+            openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-emmc-preloader.bin > sha256sums
           cd ..
+
+      - name: Check the eMMC-U-Boot NVMe boot and NVMe-oF pieces
+        run: |
+          # Evidence that the image has what the eMMC-boots-NVMe setup needs, so
+          # that nothing unverified gets flashed. Problems are collected and the
+          # job fails only after the artifacts are uploaded.
+          set +e
+          E=rel-evidence
+          mkdir -p "$E"
+          : > "$E/failures.txt"
+          fail() { echo "::error::$*"; echo "$*" >> "$E/failures.txt"; }
+          FIP=rel-pro/openwrt-mediatek-filogic-bananapi_bpi-r4-pro-8x-emmc-bl31-uboot.fip
+
+          UB=$(ls -d openwrt/build_dir/target-*/u-boot-mt7988_bananapi_bpi-r4-pro-8x-emmc/u-boot-*/ 2>/dev/null | head -1)
+          if [ -n "$UB" ] && [ -f "$UB/.config" ]; then
+            cp "$UB/.config" "$E/uboot-emmc.config"
+            for s in CONFIG_NVME CONFIG_CMD_NVME CONFIG_NVME_PCI CONFIG_PCIE_MEDIATEK_GEN3; do
+              grep -qx "$s=y" "$UB/.config" || fail "$s is not set in the eMMC U-Boot"
+            done
+            # The FIP payload may be xz-compressed, so read the env from u-boot.bin.
+            strings -a "$UB/u-boot.bin" | grep -E '^(bootcmd|boot_auto|boot_nvme|boot_emmc|bootm_emmc|nvme_itb|nvme_slot|nvme_boot|bootconf_extra)=' > "$E/uboot-emmc-env.txt"
+            cat "$E/uboot-emmc-env.txt"
+            grep -q '^boot_nvme=' "$E/uboot-emmc-env.txt" || fail "boot_nvme is not in the eMMC U-Boot default environment"
+            grep -q '^bootcmd=.*run boot_auto' "$E/uboot-emmc-env.txt" || fail "bootcmd does not run boot_auto"
+            grep -q '^nvme_itb=/bpi-r4-pro-8x-emmcboot.itb' "$E/uboot-emmc-env.txt" || fail "nvme_itb is not the eMMC-route ITB name"
+            grep -q '^nvme_boot=' "$E/uboot-emmc-env.txt" && fail "nvme_boot must not be in the default environment"
+          else
+            fail "eMMC U-Boot build directory not found"
+          fi
+
+          SIZE=$(stat -c %s "$FIP"); echo "FIP size: $SIZE bytes"
+          [ "$SIZE" -le 4194304 ] || fail "the eMMC FIP ($SIZE bytes) does not fit the 4 MiB fip partition"
+
+          KC=$(ls openwrt/build_dir/target-*/linux-mediatek_filogic/linux-6.12*/.config 2>/dev/null | head -1)
+          if [ -n "$KC" ]; then
+            grep -E 'CONFIG_(NVME|BLK_DEV_NVME|CONFIGFS_FS|BLK_DEV_DM|MD)[_= ]' "$KC" > "$E/kernel-nvme.config"
+            cat "$E/kernel-nvme.config"
+            for s in CONFIG_NVME_TARGET CONFIG_NVME_TARGET_TCP CONFIG_NVME_TCP CONFIG_CONFIGFS_FS; do
+              grep -qx "$s=y" "$KC" || fail "$s is not built into the kernel"
+            done
+          else
+            fail "kernel .config not found"
+          fi
+
+          MKIMAGE=openwrt/staging_dir/host/bin/mkimage
+          [ -x "$MKIMAGE" ] || MKIMAGE=$(command -v mkimage)
+          if [ -n "$MKIMAGE" ]; then
+            "$MKIMAGE" -l rel-pro/bpi-r4-pro-8x.itb > "$E/fit.txt" 2>&1
+            grep -E 'Configuration|fdt' "$E/fit.txt" | sort -u | head -60
+            for o in pro-8x-emmc pro-8x-nvme-ssd2 pro-8x-nand-ro; do
+              grep -q "$o" "$E/fit.txt" || fail "device tree overlay $o is not in the FIT"
+            done
+          else
+            fail "mkimage not found"
+          fi
+
+          MAN=$(ls rel-pro/*.manifest 2>/dev/null | head -1)
+          if [ -n "$MAN" ]; then
+            for p in ppp-mod-pppoe kmod-pppoe wireguard-tools dockerd lvm2 kmod-dm nvme-cli smartmontools wipefs sgdisk parted block-mount uboot-envtools; do
+              grep -q "^$p " "$MAN" || fail "package $p is missing from the image"
+            done
+            for p in ksmbd-server wsdd2 rsyncd strongswan pptpd xl2tpd modemdata sms-tool uqmi umbim comgt; do
+              if grep -q "^$p " "$MAN"; then echo "::warning::package $p is still in the image"; echo "$p" >> "$E/unwanted-packages.txt"; fi
+            done
+          else
+            fail "package manifest not found"
+          fi
+          exit 0
 
       - name: Upload images as a workflow artifact
         uses: actions/upload-artifact@v4
@@ -130,8 +199,20 @@ jobs:
             rel-pro/*.itb
             rel-pro/openwrt-*-sdcard.img.gz
             rel-pro/config.buildinfo
+            rel-pro/*-emmc-bl31-uboot.fip
+            rel-pro/*-emmc-preloader.bin
+            rel-pro/*.manifest
+            rel-pro/sha256sums
+            rel-evidence/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Fail if the NVMe / NVMe-oF checks found a problem
+        run: |
+          if [ -s rel-evidence/failures.txt ]; then
+            cat rel-evidence/failures.txt
+            exit 1
+          fi
 
       - name: Publish release-pro-8x-standard
         if: github.event.inputs.publish == 'true' && (github.event.inputs.variant == 'Pro-8X-wifi')

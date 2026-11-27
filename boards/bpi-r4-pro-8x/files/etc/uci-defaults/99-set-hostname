@@ -11,5 +11,10 @@ elif [ -f /sys/firmware/devicetree/base/chosen/rootdisk-sd ]; then
 else
     hostname="BPI-R4"
 fi
-uci set system.@system[0].hostname="$hostname"
-uci commit system
+# Keep a hostname the user chose; only replace the stock ones.
+case "$(uci -q get system.@system[0].hostname)" in
+""|OpenWrt|BPI-R4|BPI-R4-Pro-8X-*)
+	uci set system.@system[0].hostname="$hostname"
+	uci commit system
+	;;
+esac

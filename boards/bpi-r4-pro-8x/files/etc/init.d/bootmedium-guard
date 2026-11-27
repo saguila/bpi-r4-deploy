@@ -1,0 +1,38 @@
+#!/bin/sh /etc/rc.common
+# Keep the userspace tools pointed at the medium the board really booted from.
+#
+# The eMMC U-Boot boots either the eMMC production system or the NVMe one; the
+# SPI-NAND then only supplies the Wi-Fi calibration data and MAC addresses and
+# must stay untouched. Only a boot through the NAND U-Boot (bootargs carry
+# "ubi.block") may use the NAND environment and the NAND health daemon.
+
+START=11
+
+. /lib/functions.sh
+
+_ubihealthd_off() {
+	[ "$(uci -q get "ubihealthd.$1.enable")" = "0" ] && return 0
+	uci -q set "ubihealthd.$1.enable=0"
+}
+
+boot() {
+	local new=/tmp/fw_env.config.new
+
+	if grep -q 'ubi\.block' /proc/cmdline; then
+		printf '/dev/ubi0_0 0x0 0x40000 0x40000\n/dev/ubi0_1 0x0 0x40000 0x40000\n' > "$new"
+	else
+		printf '/dev/mmcblk0p1 0x0 0x40000 0x40000 1\n/dev/mmcblk0p1 0x40000 0x40000 0x40000 1\n' > "$new"
+
+		if [ -f /etc/config/ubihealthd ]; then
+			config_load ubihealthd
+			config_foreach _ubihealthd_off
+			[ -n "$(uci -q changes ubihealthd)" ] && uci commit ubihealthd
+		fi
+
+		grep -q ' ubifs ' /proc/mounts && \
+			logger -t bootmedium-guard "WARNING: a NAND ubifs volume is mounted although the board did not boot from NAND"
+	fi
+
+	cmp -s "$new" /etc/fw_env.config || cp "$new" /etc/fw_env.config
+	rm -f "$new"
+}

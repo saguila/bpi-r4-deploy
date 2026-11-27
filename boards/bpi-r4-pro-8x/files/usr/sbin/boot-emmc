@@ -1,0 +1,30 @@
+#!/bin/sh
+# boot-emmc - make the next boot use the eMMC production system.
+#
+# The eMMC U-Boot tries the NVMe first (boot_auto = boot_nvme, then boot_emmc).
+# Renaming the ITB on NVMe p1 makes boot_nvme fail, so it falls through to the
+# eMMC. No U-Boot environment is written. Undo with boot-nvme.
+
+MNT=/tmp/nvme-boot
+ITB=bpi-r4-pro-8x-emmcboot.itb
+P1=/dev/nvme0n1p1
+
+[ -b "$P1" ] || { echo "ERROR: $P1 not found"; exit 1; }
+mkdir -p "$MNT"
+mount -t ext4 "$P1" "$MNT" 2>/dev/null || { echo "ERROR: cannot mount $P1"; exit 1; }
+
+if [ -f "$MNT/$ITB.bak" ] && [ ! -f "$MNT/$ITB" ]; then
+	umount "$MNT"
+	echo "Already set: the next boot uses the eMMC system."
+	exit 0
+fi
+if [ ! -f "$MNT/$ITB" ]; then
+	umount "$MNT"
+	echo "ERROR: $ITB not found on $P1"
+	exit 1
+fi
+
+mv "$MNT/$ITB" "$MNT/$ITB.bak"
+sync
+umount "$MNT"
+echo "Done. The next boot uses the eMMC system (run 'reboot'). Undo with boot-nvme."

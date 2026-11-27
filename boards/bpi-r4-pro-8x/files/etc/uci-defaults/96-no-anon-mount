@@ -1,0 +1,12 @@
+#!/bin/sh
+# Never auto-mount filesystems that have no fstab entry.
+#
+# With anon_mount=1 block-mount mounts every filesystem it sees: the NAND
+# rootfs_data volume (read-write) and, worse, the filesystems that remote
+# NVMe-oF initiators create inside the exported LVM volumes, which would then
+# be mounted on two machines at once. Runs after a restored config as well.
+uci -q get fstab.@global[0] >/dev/null || exit 0
+[ "$(uci -q get fstab.@global[0].anon_mount)" = "0" ] && exit 0
+uci set fstab.@global[0].anon_mount='0'
+uci commit fstab
+exit 0

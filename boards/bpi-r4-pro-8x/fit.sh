@@ -48,28 +48,37 @@ export_fitblk_bootdev() {
 
 nvme_do_upgrade() {
 	local itb="$1"
-	local model itb_name
+	local mnt=/mnt/nvme_upgrade
+	# The eMMC U-Boot loads a differently named ITB than the NAND U-Boot, so
+	# that a boot from NAND with the SSD installed still starts the NAND system.
+	local itb_name="bpi-r4-pro-8x-emmcboot.itb"
+	grep -q 'ubi\.block' /proc/cmdline && itb_name="bpi-r4-pro-8x.itb"
 
-	model=$(cat /proc/device-tree/model 2>/dev/null | tr -d '\0')
-	case "$model" in
-		*PRO-8X*) itb_name="bpi-r4-pro-8x.itb" ;;
-		*R4-POE*) itb_name="bpi-r4-poe.itb" ;;
-		*)        itb_name="bpi-r4.itb" ;;
-	esac
-
-	# Write kernel to p1 (ext4)
-	mkdir -p /mnt/nvme_upgrade
-	if ! mount /dev/nvme0n1p1 /mnt/nvme_upgrade; then
+	# Kernel: the ITB file on p1 (ext4), replaced atomically.
+	mkdir -p $mnt
+	if ! mount /dev/nvme0n1p1 $mnt; then
 		echo "ERROR: Cannot mount /dev/nvme0n1p1"
 		return 1
 	fi
-	cp "$itb" /mnt/nvme_upgrade/$itb_name
+	if ! cp "$itb" $mnt/$itb_name.new; then
+		rm -f $mnt/$itb_name.new
+		umount $mnt
+		echo "ERROR: Cannot write the ITB to /dev/nvme0n1p1"
+		return 1
+	fi
 	sync
-	umount /mnt/nvme_upgrade
+	mv $mnt/$itb_name.new $mnt/$itb_name
+	sync
+	umount $mnt
 
-	# Write rootfs to p2 (raw FIT)
-	dd if="$itb" of=/dev/nvme0n1p2 bs=1M conv=fsync
+	# Root filesystem: the raw FIT on p2, written by the eMMC helper. It sets
+	# EMMC_KERNEL_BLOCKS, and with CI_METHOD=emmc platform_copy_config then
+	# puts the config backup right behind the FIT (emmc_copy_config), so the
+	# settings survive the upgrade exactly as on eMMC.
+	export EMMC_KERN_DEV=/dev/nvme0n1p2
+	emmc_upgrade_fit "$itb"
 	sync
+	export CI_METHOD=emmc
 }
 
 fit_do_upgrade() {

@@ -1,0 +1,29 @@
+# NVMe-oF target (NVMe/TCP) exporting LVM logical volumes.
+# One subsystem per volume, one namespace per subsystem, access limited to the
+# listed host NQNs. Manage volumes with nvmet-vol(8); "nvmet-vol help".
+#
+# NVMe/TCP here is neither encrypted nor authenticated: bind the port to a
+# dedicated storage network and open tcp/4420 in the firewall for that zone only.
+
+config global 'global'
+	option enabled '0'
+	option vg 'nvmevg'
+	option nqn_prefix 'nqn.2026-11.lan.bpi-r4:'
+	# netifd interface of the storage network; the target is (re)applied when it comes up
+	option interface ''
+
+config port 'p1'
+	option portid '1'
+	# address of the router on the storage network
+	option traddr '0.0.0.0'
+	option trsvcid '4420'
+
+# Created by "nvmet-vol host-add <alias> <nqn>":
+#config host 'node1'
+#	option nqn 'nqn.2014-08.org.nvmexpress:uuid:00000000-0000-0000-0000-000000000000'
+
+# Created by "nvmet-vol create <name> <size> <alias>...":
+#config subsystem 'vol1'
+#	option lv 'vol1'
+#	option uuid '00000000-0000-0000-0000-000000000000'
+#	list host 'node1'

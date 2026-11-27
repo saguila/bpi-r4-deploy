@@ -1,0 +1,28 @@
+--- /dev/null
++++ b/arch/arm64/boot/dts/mediatek/mt7988a-bananapi-bpi-r4-pro-8x-nand-ro.dtso
+@@ -0,0 +1,25 @@
++// SPDX-License-Identifier: (GPL-2.0 OR MIT)
++/*
++ * Keep the SPI-NAND read-only when the board is booted by the eMMC U-Boot
++ * (eMMC or NVMe root). The NAND then only serves the Wi-Fi calibration data
++ * and the MAC addresses in "Factory"; UBI attaches in read-only mode, so the
++ * NAND system stays an untouched fallback. Applied through bootconf_extra in
++ * the eMMC U-Boot environment only.
++ */
++/dts-v1/;
++/plugin/;
++/ {
++	compatible = "bananapi,bpi-r4-pro-8x", "mediatek,mt7988a";
++};
++
++&factory {
++	read-only;
++};
++
++&ubi_part {
++	read-only;
++};
++
++&nandflash {
++	read-only;
++};

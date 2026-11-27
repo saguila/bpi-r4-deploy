@@ -796,7 +796,7 @@
 +			};
 +		};
 +
-+                partition@600000 {
++                ubi_part: partition@600000 {
 +                        label = "ubi";
 +                        reg = <0x600000 0xfa00000>;
 +                        compatible = "linux,ubi";
