@@ -17,6 +17,7 @@ Ready-made images are in [Releases](https://github.com/woziwrt/bpi-r4-deploy/rel
 - [Part B — BPI-R4: UniFi stack](#part-b--bpi-r4-unifi-stack)
 - [Part C — BPI-R4 Pro 8X: Install](#part-c--bpi-r4-pro-8x-install)
 - [Part D — BPI-R4 Pro 8X: UniFi stack](#part-d--bpi-r4-pro-8x-unifi-stack)
+- [Part L — BPI-R4 Lite](#part-l--bpi-r4-lite)
 - [Updating](#updating)
 - [Part E — Fork and customize](#part-e--fork-and-customize)
 - [NVMe partition layout](#nvme-partition-layout)
@@ -30,20 +31,22 @@ Ready-made images are in [Releases](https://github.com/woziwrt/bpi-r4-deploy/rel
 
 **Standard** = with the on-board/PCIe Wi-Fi 7 card. **Wired** = without Wi-Fi (smaller image, for a router or a UniFi server with a separate AP).
 
+Each release name below links straight to its download page. The [Releases](https://github.com/woziwrt/bpi-r4-deploy/releases) page shows ten releases at a time, so the 4 GB releases are on its second page.
+
 ### BPI-R4
 
 | Your board | Wi-Fi | Release |
 |---|---|---|
-| 4 GB | ✅ | `release-4gb-standard` |
-| 4 GB | ❌ | `release-4gb-wired` |
-| 4 GB with 2.5GE PoE port | ✅ | `release-4gb-poe` |
-| 4 GB with 2.5GE PoE port | ❌ | `release-4gb-poe-wired` |
-| 8 GB | ✅ | `release-8gb-standard` |
-| 8 GB | ❌ | `release-8gb-wired` |
-| 8 GB with 2.5GE PoE port | ✅ | `release-8gb-poe` |
-| 8 GB with 2.5GE PoE port | ❌ | `release-8gb-poe-wired` |
-| 8 GB, UniFi server | ❌ | `release-8gb-wired-unifi` (installed by `install-nvme-unifi.sh`, see [Part B](#part-b--bpi-r4-unifi-stack)) |
-| 8 GB PoE, UniFi server | ❌ | `release-8gb-poe-wired-unifi` (same) |
+| 4 GB | ✅ | [`release-4gb-standard`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-4gb-standard) |
+| 4 GB | ❌ | [`release-4gb-wired`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-4gb-wired) |
+| 4 GB with 2.5GE PoE port | ✅ | [`release-4gb-poe`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-4gb-poe) |
+| 4 GB with 2.5GE PoE port | ❌ | [`release-4gb-poe-wired`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-4gb-poe-wired) |
+| 8 GB | ✅ | [`release-8gb-standard`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-8gb-standard) |
+| 8 GB | ❌ | [`release-8gb-wired`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-8gb-wired) |
+| 8 GB with 2.5GE PoE port | ✅ | [`release-8gb-poe`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-8gb-poe) |
+| 8 GB with 2.5GE PoE port | ❌ | [`release-8gb-poe-wired`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-8gb-poe-wired) |
+| 8 GB, UniFi server | ❌ | [`release-8gb-wired-unifi`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-8gb-wired-unifi) (installed by `install-nvme-unifi.sh`, see [Part B](#part-b--bpi-r4-unifi-stack)) |
+| 8 GB PoE, UniFi server | ❌ | [`release-8gb-poe-wired-unifi`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-8gb-poe-wired-unifi) (same) |
 
 > ⚠️ **The UniFi stack needs 8 GB RAM and an NVMe SSD.** UniFi Network + Protect exhaust 4 GB of RAM.
 
@@ -51,8 +54,8 @@ Ready-made images are in [Releases](https://github.com/woziwrt/bpi-r4-deploy/rel
 
 | Wi-Fi | Release |
 |---|---|
-| ✅ | `release-pro-8x-standard` |
-| ❌ | `release-pro-8x-wired` |
+| ✅ | [`release-pro-8x-standard`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-pro-8x-standard) |
+| ❌ | [`release-pro-8x-wired`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-pro-8x-wired) |
 
 Pro 8X images do **not** work on the BPI-R4 and the other way round.
 
@@ -116,8 +119,8 @@ If you only want to try OpenWrt, Step 1 is enough — run it from the SD card.
 
    | RAM | Release | SD image |
    |---|---|---|
-   | 4 GB | `release-4gb-standard` | `openwrt-mediatek-filogic-bananapi_bpi-r4-sdcard.img.gz` |
-   | 8 GB | `release-8gb-standard` | `openwrt-mediatek-filogic-bananapi_bpi-r4-8gb-sdcard.img.gz` |
+   | 4 GB | [`release-4gb-standard`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-4gb-standard) | `openwrt-mediatek-filogic-bananapi_bpi-r4-sdcard.img.gz` |
+   | 8 GB | [`release-8gb-standard`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-8gb-standard) | `openwrt-mediatek-filogic-bananapi_bpi-r4-8gb-sdcard.img.gz` |
 
    PoE boards use the `release-*-poe` releases and the `…-poe-…-sdcard.img.gz` image.
 
@@ -404,6 +407,90 @@ Cameras and access points are adopted as in Part B — see [Adding a camera](#ad
 
 ---
 
+## Part L — BPI-R4 Lite
+
+The **BPI-R4 Lite** (MT7987A, 256 MB SPI-NAND, eMMC, BE14 Wi-Fi 7 card) is a different SoC from the BPI-R4 and has its own release, **`release-lite`** (Wi-Fi). BPI-R4 and Pro 8X images do not work on the Lite and the other way round. There is one Lite release for every board: it also runs as a wired router when the Wi-Fi card is not fitted, and it fits the 256 MB NAND. Tested on the 2 GB board. It is built like our other boards, on upstream OpenWrt with the MediaTek SDK (for the Wi-Fi 7 stack), with a few fixes listed [below](#what-our-lite-images-change).
+
+> **Lite in a Wi-Fi 7 mesh:** the same board with our EasyMesh layer is the pre-release [`lite-preview`](https://github.com/woziwrt/openwrt-easymesh-wifi7/releases/tag/lite-preview) of [openwrt-easymesh-wifi7](https://github.com/woziwrt/openwrt-easymesh-wifi7#bpi-r4-lite-preview) (it joins a mesh of BPI-R4 / Pro 8X boxes).
+
+> **Tested hardware:** BPI-R4 Lite with the BE14 card, SD → NAND → eMMC.
+
+### Lite boot switch (SW3)
+
+| Boot medium | SW3 | |
+|---|---|---|
+| SD card | `0000` | |
+| NAND | `1001` | D=1 puts the shared SD/eMMC controller on the eMMC, so an inserted SD card is ignored |
+| eMMC | `1101` | |
+
+Read the switches as A B C D. **C** chooses the SPI flash (0 = NAND, 1 = NOR — the Lite carries NAND), **D** chooses the MMC device (0 = SD card, 1 = eMMC).
+
+**Console:** the USB-C port marked DEBUG is a USB serial adapter on the board — any USB cable, 115200 8N1 (on a Mac `/dev/cu.usbmodem*`). You do not need it for the steps below, but it shows the U-Boot menu and every boot message.
+
+### Release files
+
+| File | Used for |
+|---|---|
+| `…-bpi-r4-lite-sdcard.img.gz` | microSD card — flash with Etcher, boots on its own |
+| `…-bpi-r4-lite-snand-img.bin` | NAND, written by `install-nand.sh` (BL2 + UBI: U-Boot, its environment, the system) |
+| `…-bpi-r4-lite-emmc-img.bin` | eMMC, written by `install-emmc.sh` |
+| `…-bpi-r4-lite-squashfs-sysupgrade.itb` | firmware update with `sysupgrade` |
+| `…-preloader.bin`, `…-bl31-uboot.fip` | the bootloaders on their own (U-Boot menu / TFTP recovery) |
+
+### Step 1 — SD card
+
+1. From [`release-lite`](https://github.com/woziwrt/bpi-r4-deploy/releases/tag/release-lite) download `openwrt-mediatek-filogic-bananapi_bpi-r4-lite-sdcard.img.gz` and flash it with [Balena Etcher](https://etcher.balena.io/).
+2. Insert the card, set SW3 to **`0000`**, power on.
+3. Connect the **WAN** port to your network (for the downloads) and a PC to a LAN port: `ssh root@192.168.1.1` (no password).
+
+### Step 2 — NAND
+
+```
+/root/install-dir/install-nand.sh
+```
+
+It writes BL2 and the UBI partition; the factory NAND content is replaced. Then power off, set SW3 to **`1001`** and power on.
+
+The NAND system is a complete system with Wi-Fi (the Lite NAND is 256 MB), so you can stop here.
+
+
+### Step 3 — Optional: eMMC
+
+From the NAND system (SW3 `1001`):
+
+```
+/root/install-dir/install-emmc.sh
+```
+
+Then power off, set SW3 to **`1101`** and power on.
+
+### Updating
+
+LuCI → System → Backup / Flash Firmware with `…-bpi-r4-lite-squashfs-sysupgrade.itb`, or `sysupgrade /tmp/<file>.itb`. Settings are kept on SD, NAND and eMMC.
+
+### What our Lite images change
+
+Fixes found on real hardware. The first two come from the MediaTek SDK, which replaces upstream OpenWrt's Lite device tree with MediaTek's own; plain upstream OpenWrt does not have them:
+
+- **Ethernet without a `factory` volume.** The MediaTek SDK device tree takes the Ethernet MAC addresses and the Wi-Fi calibration from a `factory` volume in the NAND UBI, and U-Boot adds that NAND part of the device tree also when booting from SD or eMMC. The boards come without that data (the factory NAND area and the EEPROM are empty), so on any NAND but the factory one the volume is missing: the Ethernet driver waits forever — no LAN, no WAN — and the Wi-Fi driver (mt7996e) crashes in its error path. Our device tree reads nothing from it, as on the BPI-R4, and Wi-Fi uses the driver's default calibration. The LAN and WAN MAC addresses come from the chip ID in the SoC eFuse instead (locally administered, WAN = LAN + 1), so a board keeps the same addresses on SD, NAND and eMMC and after every installation.
+- **Ports.** The default network config names the ports of upstream OpenWrt's device tree (`lan1`–`lan4`, `sfp-lan`, `wan`); the MediaTek SDK one has `lan0`–`lan3`, `sfp0` and the WAN port as `eth1`. Without the fix `lan0` and `sfp0` are not in the LAN bridge and WAN never comes up (`/etc/uci-defaults/97-lite-network`).
+- **Boot after a kernel crash.** OpenWrt's U-Boot for the Lite then boots only a recovery image, which the NAND does not carry, and stops at its prompt; ours falls through to the normal boot.
+- **Writable NAND BL2**, so that `install-nand.sh` can replace the factory BL2 from Linux (kernel DTS patch in `boards/bpi-r4-lite/patches/target/`).
+- **Install scripts** `install-nand.sh` and `install-emmc.sh`, as for the BPI-R4.
+- `snand-img.bin` and `emmc-img.bin` whole-medium images, checked byte by byte against their parts in CI (`boards/bpi-r4-lite/check-images.py`).
+
+> ⚠️ **SW3 = 0000 boots from SD with the NAND attached.** Linux then attaches the NAND as UBI. On a new board this can replace the factory NAND content even before you run `install-nand.sh`. The boards we have seen carried no MAC addresses or Wi-Fi calibration there.
+
+### Lite SFP port: 1G or 2.5G modules only
+
+The Lite's SFP port (`sfp0`) sits behind the built-in switch and talks to a module at **2.5 Gbit/s at most** (2500base-x, 1000base-x, SGMII). **10G modules do not work there, not even on a 1G cable**: a 10G copper module speaks only 10GBASE-R to the router, whatever speed its cable runs at, and the Lite cannot (the BPI-R4 and the Pro 8X can, so the same modules work on them).
+
+Tested on 3 Dec 2026, all three refused (`no common interface modes` / `PHY has no common interfaces`): OEM `SFP-10G-T` rev A (Realtek, no PHY access), OEM `SFP+-T` rev 1, OEM `SFP-10G-T` rev 1 (Aquantia AQR113C – the chip could do 2500base-x, but the module sets it to 10GBASE-R only).
+
+For copper use a **2.5GBASE-T** module (usually Realtek RTL8221B, 2500base-x to the router) or a **1000BASE-T** one; for fibre a 1G or 2.5G module.
+
+---
+
 ## Updating
 
 Update a running system with the release's `.itb` file (`bpi-r4.itb`, `bpi-r4-poe.itb` or `bpi-r4-pro-8x.itb`):
@@ -435,8 +522,39 @@ Fork this repository to build your own releases.
 3. **Actions** → pick the workflow for your board → **Run workflow** from `main`:
    - **BPI-R4** — *Build BPI-R4 Deploy*, variant **standard** or **wired**
    - **BPI-R4 Pro 8X** — *Build BPI-R4 Pro 8X*, variant **Pro-8X-wifi** or **Pro-8X-wired**
+   - **BPI-R4 Lite** — *Build BPI-R4 Lite* (release `release-lite`)
    - Tick **publish** to turn the build into releases. Unticked, the images are only kept for 14 days as a workflow artifact (handy for testing).
 4. After about 2–3 hours the releases appear in your fork.
+
+In your fork the builds only start with **Run workflow** (a push builds nothing there; our Lite branch push trigger is for us).
+
+**Where to change what** (`<board>` = `bpi-r4`, `bpi-r4-pro-8x` or `bpi-r4-lite`):
+
+| You want to change | Put it in |
+|---|---|
+| packages in the image | `boards/<board>/configs/<variant>.config` – e.g. `CONFIG_PACKAGE_tcpdump=y` |
+| a file in the image | `boards/<board>/files/` – mirrors `/` of the image (`files/etc/…` ends up in `/etc/…`) |
+| a setting made on the first boot (LEDs, network, hostname …) | a small shell script in `boards/<board>/files/etc/uci-defaults/` |
+| the hardware description (which LED or port is which) | the device tree patches in `boards/<board>/patches/target/` |
+
+Example – an LED that shows WAN traffic, as `boards/<board>/files/etc/uci-defaults/98-my-leds`
+(take the LED name from `ls /sys/class/leds` on your board, and the WAN port from `uci get network.wan.device`):
+
+```sh
+#!/bin/sh
+uci -q batch <<'EOF'
+set system.myled=led
+set system.myled.name='WAN traffic'
+set system.myled.sysfs='<your LED name>'
+set system.myled.trigger='netdev'
+set system.myled.dev='eth1'
+set system.myled.mode='link tx rx'
+commit system
+EOF
+exit 0
+```
+
+Build it once with **publish unticked**, try the image from the workflow artifact on an SD card, and only then run it again with **publish** ticked.
 
 To install from your fork, choose **"My fork"** when an installer asks where to download from and enter your GitHub username.
 The Pro 8X `install-nand.sh`, `install-emmc.sh` and `install-nvme.sh` do not ask yet — change `GH_USER` at the top of those scripts in your fork.
@@ -446,7 +564,7 @@ The Pro 8X `install-nand.sh`, `install-emmc.sh` and `install-nvme.sh` do not ask
 Both boards are built by one script:
 
 ```
-./build.sh <bpi-r4|bpi-r4-pro-8x> <standard|wired>
+./build.sh <bpi-r4|bpi-r4-pro-8x|bpi-r4-lite> <standard|wired>
 ```
 
 | Path | What it holds |
