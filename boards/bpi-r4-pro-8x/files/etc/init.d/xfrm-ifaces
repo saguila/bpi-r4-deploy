@@ -1,0 +1,37 @@
+#!/bin/sh /etc/rc.common
+# XFRM interfaces for the OCI IPsec tunnels (see etc/swanctl/swanctl.conf):
+#   xfrm0 = if_id 101 (tunnel 1)
+#   xfrm1 = if_id 102 (tunnel 2)
+# strongSwan cannot create them, so they are made here, before netifd (START=20)
+# brings up oci_xfrm0 / oci_xfrm1 from uci-defaults 98-oci-tunnels.
+#
+#   start   load xfrm_interface, create xfrm0/xfrm1, make the swanctl key dir
+#   stop    delete xfrm0/xfrm1
+
+START=18
+STOP=92
+
+XFRM_IFACES="xfrm0:101 xfrm1:102"
+
+start() {
+	modprobe xfrm_interface 2>/dev/null
+
+	for entry in $XFRM_IFACES; do
+		name=${entry%%:*}
+		ifid=${entry##*:}
+		if ! ip link show "$name" >/dev/null 2>&1; then
+			ip link add "$name" type xfrm if_id "$ifid" || continue
+		fi
+		ip link set "$name" up
+	done
+
+	# Pre-shared keys live here (created by hand after flashing, mode 600).
+	mkdir -p /etc/swanctl/private
+	chmod 700 /etc/swanctl/private
+}
+
+stop() {
+	for entry in $XFRM_IFACES; do
+		ip link del "${entry%%:*}" 2>/dev/null
+	done
+}

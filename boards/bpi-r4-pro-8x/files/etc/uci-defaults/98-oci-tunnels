@@ -1,0 +1,80 @@
+#!/bin/sh
+# Network and firewall for the OCI IPsec tunnels (ipsec-home1) and WireGuard
+# wg0 (docs/PLAN-ipsec-wireguard.md, section 1.4). Runs on first boot of the
+# image and skips anything already configured, so a restored config is kept.
+#
+# - oci_xfrm0 / oci_xfrm1: proto none on the XFRM devices made by
+#   /etc/init.d/xfrm-ifaces; routes to 10.50.0.0/16 with metrics 10 and 20.
+# - zone "oci": no masquerading; lan <-> oci forwarding both ways.
+# - wg0: 10.9.0.1/24, port 51820, no peers and no private key here. The key
+#   is set on the router later and wg0 is brought up by hand (auto=0).
+#   The WAN DNAT of 51820 still points at 10.60.100.99 until cutover.
+
+if ! uci -q get network.oci_xfrm0 >/dev/null; then
+	uci set network.oci_xfrm0=interface
+	uci set network.oci_xfrm0.proto='none'
+	uci set network.oci_xfrm0.device='xfrm0'
+	uci set network.oci_xfrm0.auto='1'
+
+	uci set network.oci_xfrm1=interface
+	uci set network.oci_xfrm1.proto='none'
+	uci set network.oci_xfrm1.device='xfrm1'
+	uci set network.oci_xfrm1.auto='1'
+
+	uci set network.oci_route0=route
+	uci set network.oci_route0.interface='oci_xfrm0'
+	uci set network.oci_route0.target='10.50.0.0'
+	uci set network.oci_route0.netmask='255.255.0.0'
+	uci set network.oci_route0.metric='10'
+
+	uci set network.oci_route1=route
+	uci set network.oci_route1.interface='oci_xfrm1'
+	uci set network.oci_route1.target='10.50.0.0'
+	uci set network.oci_route1.netmask='255.255.0.0'
+	uci set network.oci_route1.metric='20'
+fi
+
+if ! uci -q get network.wg0 >/dev/null; then
+	uci set network.wg0=interface
+	uci set network.wg0.proto='wireguard'
+	uci set network.wg0.listen_port='51820'
+	uci set network.wg0.auto='0'
+	uci add_list network.wg0.addresses='10.9.0.1/24'
+fi
+
+if ! uci -q get firewall.oci >/dev/null; then
+	uci set firewall.oci=zone
+	uci set firewall.oci.name='oci'
+	uci set firewall.oci.input='REJECT'
+	uci set firewall.oci.output='ACCEPT'
+	uci set firewall.oci.forward='REJECT'
+	uci set firewall.oci.masq='0'
+	uci add_list firewall.oci.network='oci_xfrm0'
+	uci add_list firewall.oci.network='oci_xfrm1'
+
+	uci set firewall.lan_to_oci=forwarding
+	uci set firewall.lan_to_oci.src='lan'
+	uci set firewall.lan_to_oci.dest='oci'
+
+	uci set firewall.oci_to_lan=forwarding
+	uci set firewall.oci_to_lan.src='oci'
+	uci set firewall.oci_to_lan.dest='lan'
+fi
+
+if ! uci -q get firewall.wg >/dev/null; then
+	uci set firewall.wg=zone
+	uci set firewall.wg.name='wg'
+	uci set firewall.wg.input='ACCEPT'
+	uci set firewall.wg.output='ACCEPT'
+	uci set firewall.wg.forward='REJECT'
+	uci set firewall.wg.masq='0'
+	uci add_list firewall.wg.network='wg0'
+
+	uci set firewall.wg_to_lan=forwarding
+	uci set firewall.wg_to_lan.src='wg'
+	uci set firewall.wg_to_lan.dest='lan'
+fi
+
+uci commit network
+uci commit firewall
+exit 0
