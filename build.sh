@@ -22,6 +22,7 @@ VARIANT=${2:-}
 
 REPO=$(pwd)
 . "$REPO/scripts/common.sh"
+. "$REPO/scripts/accounts.sh"
 . "$REPO/boards/$BOARD/board.sh"
 
 load_pins "$REPO/pins.conf"
@@ -41,6 +42,7 @@ bash ../mtk-openwrt-feeds/autobuild/unified/autobuild.sh "$PROFILE" prepare
 board_tree
 add_packages
 add_files
+add_accounts
 board_packages
 
 ./scripts/feeds update -a

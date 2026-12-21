@@ -1,0 +1,14 @@
+#!/bin/sh
+# Login de rpcd para el usuario `tofu` (OpenTofu de network-iac), con la ACL
+# tofu (usr/share/rpcd/acl.d/tofu.json). Su contraseña es el hash de /etc/shadow,
+# que se añade al construir la imagen desde SOPS (OPENWRT_TOFU_PASSWORD); aquí
+# solo se declara el login, así que sin el usuario en shadow no entra nadie.
+# Idempotente: si el login ya existe, no hace nada.
+uci -q get rpcd.tofu >/dev/null && exit 0
+uci set rpcd.tofu=login
+uci set rpcd.tofu.username='tofu'
+uci set rpcd.tofu.password='$p$tofu'
+uci add_list rpcd.tofu.read='tofu'
+uci add_list rpcd.tofu.write='tofu'
+uci commit rpcd
+exit 0

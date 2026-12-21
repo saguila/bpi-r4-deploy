@@ -1,0 +1,30 @@
+{
+	"tofu": {
+		"description": "Usuario de OpenTofu (network-iac): configura firewall, DHCP, uhttpd y ACME; no toca nada más",
+		"read": {
+			"ubus": {
+				"uci": [ "get", "state", "changes" ],
+				"file": [ "read", "stat" ],
+				"service": [ "list" ]
+			},
+			"uci": [ "firewall", "dhcp", "uhttpd", "acme", "dropbear", "system" ],
+			"file": {
+				"/etc/config/acme": [ "read" ],
+				"/etc/hotplug.d/acme/*": [ "read" ],
+				"/etc/ssl/acme/*": [ "read" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"uci": [ "set", "add", "delete", "commit", "apply", "rename" ],
+				"file": [ "write" ],
+				"service": [ "restart", "reload" ]
+			},
+			"uci": [ "firewall", "dhcp", "uhttpd", "acme" ],
+			"file": {
+				"/etc/config/acme": [ "write" ],
+				"/etc/hotplug.d/acme/*": [ "write" ]
+			}
+		}
+	}
+}
